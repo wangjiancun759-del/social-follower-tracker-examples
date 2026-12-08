@@ -1,0 +1,148 @@
+{
+  "name": "Social Follower Tracker: daily Slack alert on follower changes",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "5b0f6a3e-1c2d-4e5f-8a9b-000000000001",
+      "name": "Every day at 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/duongtuanvu1111~social-follower-tracker/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"profileUrls\": [\n    \"https://www.youtube.com/@MrBeast\",\n    \"https://bsky.app/profile/bsky.app\",\n    \"https://t.me/durov\",\n    \"https://www.twitch.tv/shroud\",\n    \"https://github.com/torvalds\"\n  ],\n  \"onlyChanges\": true\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "5b0f6a3e-1c2d-4e5f-8a9b-000000000002",
+      "name": "Run Social Follower Tracker",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 0],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "Apify token (Authorization: Bearer ...)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "5b0f6a3e-1c2d-4e5f-8a9b-0000000000c1",
+              "leftValue": "={{ $json.changeType }}",
+              "rightValue": "new",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "5b0f6a3e-1c2d-4e5f-8a9b-0000000000c2",
+              "leftValue": "={{ $json.changeType }}",
+              "rightValue": "same",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5b0f6a3e-1c2d-4e5f-8a9b-000000000003",
+      "name": "Followers went up or down?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#social-growth",
+          "mode": "name"
+        },
+        "text": "={{ $json.changeType === 'up' ? ':chart_with_upwards_trend:' : ':chart_with_downwards_trend:' }} {{ $json.displayName || $json.handle }} ({{ $json.platform }}): {{ $json.previousFollowers }} -> {{ $json.followers }} ({{ $json.followersChange > 0 ? '+' : '' }}{{ $json.followersChange }}, {{ $json.followersChangePercent }}%) since {{ $json.previousDate }}{{ $json.approximate ? ' (rounded by YouTube)' : '' }}\n{{ $json.url }}",
+        "otherOptions": {}
+      },
+      "id": "5b0f6a3e-1c2d-4e5f-8a9b-000000000004",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [720, -100],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every day at 08:00": {
+      "main": [
+        [
+          {
+            "node": "Run Social Follower Tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Social Follower Tracker": {
+      "main": [
+        [
+          {
+            "node": "Followers went up or down?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Followers went up or down?": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
